@@ -64,7 +64,7 @@ def simulate(
     x_sim = torch.zeros(N_batch, N_steps, n_state_dims).type_as(x_ref)
     x_sim[:, 0, :] = x_init
     u_sim = torch.zeros(N_batch, N_steps, n_control_dims).type_as(x_sim)
-    u_current = np.zeros((N_batch, n_control_dims))
+    bounds = x_sim.new_tensor(control_bounds) if control_bounds is not None else None
     M_sim = torch.zeros(N_batch, N_steps, 1).type_as(x_sim)
     dMdt_sim = torch.zeros(N_batch, N_steps, 1).type_as(x_sim)
 
@@ -89,15 +89,8 @@ def simulate(
         # Get the control and save it
         if tstep % controller_update_freq == 0:
             u_current = controller(x_current, x_ref_current, u_ref_current)
-
-            # if control_bounds is not None:
-            #     # Clamp to control bounds
-            #     for dim_idx in range(u_current.shape[-1]):
-            #         u_current[:, dim_idx] = torch.clamp(
-            #             u_current[:, dim_idx],
-            #             min=-control_bounds[dim_idx],
-            #             max=control_bounds[dim_idx],
-            #         )
+            if bounds is not None:
+                u_current = torch.clamp(u_current, min=-bounds, max=bounds)
 
         u_sim[:, tstep + 1, :] = u_current
 
